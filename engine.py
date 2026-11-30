@@ -82,6 +82,11 @@ def create(name,audience,brief,demo=False,style_preset="academic",aspect_ratio="
     save(s);return s
 
 
+def redesign_pptx(source, out, pages=None, style=None, **options):
+    from redesign import run
+    return run(source, out, pages, style, **options)
+
+
 def ingest(s,name,raw,policy="exact"):
     if s["stage"]!="brief":raise ValueError("请先退回资料阶段")
     if len(raw)>20_000_000:raise ValueError("单文件限 20 MB")
@@ -109,8 +114,15 @@ def ingest(s,name,raw,policy="exact"):
                 d=Document(stream);chunks=[(f"段落{i}",p.text) for i,p in enumerate(d.paragraphs,1)]
                 chunks += [(f"表{i}","\n".join(" | ".join(c.text for c in r.cells) for r in t.rows)) for i,t in enumerate(d.tables,1)]
             elif ext==".pptx":
-                from pptx import Presentation
-                chunks=[(f"幻灯片{i}","\n".join(x.text for x in slide.shapes if x.has_text_frame)) for i,slide in enumerate(Presentation(stream).slides,1)]
+                from pptx_ingest import ingest_pptx
+                for page in ingest_pptx(raw):
+                    lines=[p["text"] for block in page.text for p in block["paragraphs"]]
+                    lines.extend(" | ".join(row) for table in page.tables for row in table["cells"])
+                    if page.charts:
+                        lines.extend(json.dumps(chart["plots"], ensure_ascii=False) for chart in page.charts)
+                    if page.notes:
+                        lines.append(page.notes)
+                    chunks.append((f"幻灯片{page.number}", "\n".join(lines)))
             else:
                 from openpyxl import load_workbook
                 wb=load_workbook(stream,read_only=True,data_only=True)

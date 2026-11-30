@@ -1,3 +1,4 @@
+from dataclasses import dataclass, field
 from typing import Annotated, Literal
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
@@ -74,6 +75,22 @@ class Plan(Checked):
     style: str = Field(min_length=3,max_length=800)
     style_preset: str = "academic"
     slides: list[Slide] = Field(min_length=3,max_length=40)
+
+
+@dataclass
+class ImportedPage:
+    """Source-page data for redesign. No copywriting or generated-plan limits apply."""
+
+    number: int
+    title: str
+    title_id: int | None
+    text: list[dict]
+    tables: list[dict]
+    charts: list[dict]
+    images: list[dict]
+    notes: str
+    visual_assets: list[dict] = field(default_factory=list)
+    equations: list[dict] = field(default_factory=list)
 
 
 DEMO_SOURCE = """演示资料，全部为虚构数据，不代表实际工程。岸线观测小组拟比较三段岸线的春季记录，并确定下一轮复测顺序。
