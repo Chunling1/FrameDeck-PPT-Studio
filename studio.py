@@ -7,6 +7,7 @@ import webbrowser
 from pathlib import Path
 import engine as e
 import gateway
+from redesign import COPY_MODES, DEFAULT_THEME, THEMES
 
 
 def main():
@@ -28,6 +29,31 @@ def main():
     show=sub.add_parser("show");show.add_argument("id")
     imp=sub.add_parser("import");imp.add_argument("id");imp.add_argument("file",type=Path);imp.add_argument("--policy",default="exact")
     run=sub.add_parser("step");run.add_argument("id");run.add_argument("action");run.add_argument("--json",type=Path);run.add_argument("--agent-reply",type=Path)
+    redesign=sub.add_parser("redesign", help="保留原有内容与证据，原生翻新 PPTX")
+    redesign.add_argument("file",type=Path)
+    redesign.add_argument("--pages",help="按此顺序导出原稿页码，例如 1,2,4")
+    theme=redesign.add_mutually_exclusive_group()
+    theme.add_argument("--theme",choices=THEMES,default=DEFAULT_THEME)
+    theme.add_argument("--style",choices=("academic",),help="旧参数，等同于 --theme warm-academic")
+    redesign.add_argument("--cover-art",type=Path,help="封面主视觉 JPEG 或 PNG")
+    redesign.add_argument("--divider-art",type=Path,help="章节背景 JPEG 或 PNG")
+    redesign.add_argument("--out",type=Path,required=True)
+    prep=sub.add_parser("redesign-prep",help="提取原稿、生成图表参考图与逐页策划输入")
+    prep.add_argument("file",type=Path)
+    prep.add_argument("--pages",help="按此顺序提取原稿页码，例如 5,6,8")
+    prep.add_argument("--style-reference",action="append",type=Path,default=[],help="附带风格样张，可重复")
+    prep.add_argument("--out",type=Path,required=True)
+    concept=sub.add_parser("redesign-concept",help="逐页交接构图策划、生图和看图复刻")
+    concept.add_argument("manifest",type=Path)
+    concept.add_argument("--page",type=int,required=True)
+    concept.add_argument("--concept-image",type=Path,help="使用已有整页构图图，直接进入看图编译")
+    concept.add_argument("--copy-mode",choices=COPY_MODES,default="exact")
+    concept.add_argument("--agent-reply",type=Path)
+    apply=sub.add_parser("redesign-apply",help="按构图图像和槽位回填原生证据并验证 PPTX")
+    apply.add_argument("manifest",type=Path)
+    apply.add_argument("--spec",type=Path,action="append",required=True)
+    apply.add_argument("--copy-mode",choices=COPY_MODES,default="exact")
+    apply.add_argument("--out",type=Path,required=True)
     args=cli.parse_args()
     if args.use_private_gateway or args.confirm_private_gateway or args.gateway_profile is not None:
         if not (args.use_private_gateway and args.confirm_private_gateway):
@@ -47,6 +73,24 @@ def main():
         s=e.create("岸线观测 · 离线示例","研究小组","春季复测",True)
         for op in ["outline","confirm_outline","audit","samples","select","gallery","lock","export"]:e.action(s,op,{"choice":"A"})
         print(e.root(s)/"output");return
+    if args.cmd=="redesign":
+        report=e.redesign_pptx(args.file,args.out,args.pages,args.style,theme=args.theme,
+                               cover_art=args.cover_art,divider_art=args.divider_art)
+        print(json.dumps(dict(directory=str(args.out.resolve()),**report),ensure_ascii=False,indent=2))
+        return
+    if args.cmd in ("redesign-prep", "redesign-concept", "redesign-apply"):
+        import concept_redesign
+        if args.cmd=="redesign-prep":
+            result=concept_redesign.prepare(args.file,args.out,args.pages,style_references=args.style_reference)
+        elif args.cmd=="redesign-concept":
+            reply=concept_redesign.read_json(args.agent_reply) if args.agent_reply else None
+            result=concept_redesign.concept_step(args.manifest,args.page,reply,concept_image=args.concept_image,
+                                                 copy_mode=args.copy_mode)
+        else:
+            result=dict(directory=str(args.out.resolve()),
+                        **concept_redesign.apply(args.manifest,args.spec,args.out,copy_mode=args.copy_mode))
+        print(json.dumps(result,ensure_ascii=False,indent=2))
+        return
     if args.cmd=="new":s=e.create(args.title,args.audience,args.brief,style_preset=args.style,aspect_ratio=args.aspect_ratio,auto_user_reply=args.auto_user_reply,backend=args.backend)
     else:
         s=e.get(args.id)

@@ -5,6 +5,18 @@ description: 通过对话确认逐页内容、整页生图、原生可编辑样�
 
 使用解压目录的 studio.py 和本地项目库。Windows 便携包可用 .\runtime\python.exe studio.py；CLI 和工作台使用同一 PPT_STUDIO_HOME。需要真实模型时使用用户配置并授权的服务。选择页型和纠正重建结果时，参阅 [构图保真与可编辑交付](references/visual-to-editable.md)。
 
+## 已有 PPT 翻新
+
+用户希望按整页生图重新构图并保留原稿证据时，使用 `redesign-prep → redesign-concept → redesign-apply`。有表格、原生图表、原图或 Logo 的页面同样走完整构图流程。默认使用当前 Agent 的看图和生图能力，无需为 Studio 配置 API Key。
+
+1. 用 `redesign-prep` 提取原文、备注和证据，读取 `manifest.json` 的逐页 `visual_assets` 和 `reference_images`。表格、图表和公式用于策划的预览与源对象一同登记。OMML 和旧式 MathType 公式保留源 XML，有源页渲染时另存高清预览。已有风格样张时加 `--style-reference`。
+2. 逐页运行 `redesign-concept`。复用已有整页构图时加 `--concept-image`，直接进入看图编译。需要生图时，在 `awaiting_agent` 的策划请求中核准标签、视觉主次与素材摆放，交回 `asset_tags`、`layout_plan`、`image_prompt`。收到生图请求后原样发送 `input.prompt` 和有序附件，核对整页参考后回交路径。
+3. 根据 `concept.png`、视觉锚点和原稿提交编译回复。圆角浮起卡片、KPI 底座和公式白框使用顶层 `panels`，包含淡描边、`shadow: true` 和可选强调条。细分隔线用 `rules`。在 `native_slots` 为每个素材留位，`E1` 等使用 `equation` 槽位，`table` 槽位自动适配字号并应用三线表、斑马纹与完成项首行加粗标蓝。只裁取独立无字、无数据的装饰。
+4. 两条命令默认 `--copy-mode exact`，逐字保留上屏文本。需要精炼时，对 `redesign-concept` 和 `redesign-apply` 均传 `--copy-mode concise`，正文优先 18–22 pt，通过 `runs` 标蓝强调关键数字。Studio 将完整原文逐字追加到原演讲者备注，并验证可见数值及其单位。
+5. 用 `redesign-apply` 直接导入编译产物，多页可按顺序重复传入 `--spec`。检查 `fidelity_report.json` 对表格值及合并、图表和工作簿、公式及载荷、原图及 Logo 的比对。查看 `comparison_3col.png` 的实际 PPTX 渲染，复核换行、卡片层级及指标语义。命令与字段见 [已有 PPT 的生图构图与原生回填](references/visual-to-editable.md#已有-ppt-的生图构图与原生回填)。
+
+用户选择完全离线的固定主题排版时，可运行 `studio.py redesign 原稿.pptx --out 输出目录`。
+
 ## 先选择模型来源
 
 调用 Skill 时，默认由当前对话 Agent 完成策划、校核和看图重建，Studio 只负责流程和导出。告诉用户已有 API Key 时也可以选择 API 后端；用户没选 API 就用默认方式继续，缺少 API Key 不构成阻塞，也不据此启动私有网关。
